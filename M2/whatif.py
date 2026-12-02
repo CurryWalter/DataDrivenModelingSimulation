@@ -5,22 +5,7 @@ import covasim as cv
 import sciris as sc
 
 from scenarios import get_scenarios
-
-N_RUNS = 30
-N_DAYS = 365
-POP_SIZE = 100000
-
-base_pars = dict(
-    pop_size=POP_SIZE,
-    pop_infected=50,
-    pop_type='hybrid',
-    n_days=N_DAYS,
-    verbose=0,
-)
-
-def _extract_result(sim, key):
-    res = sim.results[key]
-    return np.asarray(res.values if hasattr(res, 'values') else res, dtype=float)
+from src import base_pars, N_RUNS, N_DAYS, extract_result
 
 
 def run_single_replication(scen_name, seed, interventions):
@@ -34,10 +19,10 @@ def run_single_replication(scen_name, seed, interventions):
         'scenario': scen_name,
         'seed': int(seed),
         'elapsed': elapsed,
-        'new_infections': _extract_result(sim, 'new_infections'),
-        'cum_infections': _extract_result(sim, 'cum_infections'),
-        'n_severe': _extract_result(sim, 'n_severe'),
-        'cum_deaths': _extract_result(sim, 'cum_deaths'),
+        'new_infections': extract_result(sim, 'new_infections'),
+        'cum_infections': extract_result(sim, 'cum_infections'),
+        'n_severe': extract_result(sim, 'n_severe'),
+        'cum_deaths': extract_result(sim, 'cum_deaths'),
     }
 
 

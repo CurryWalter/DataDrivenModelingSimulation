@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "covasim>=4.0.2",
+    "salib>=1.6.0",
 ]
 
 [project.scripts]
