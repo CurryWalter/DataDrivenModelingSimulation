@@ -1,61 +1,171 @@
-import sys
-import os
 import numpy as np
-import covasim as cv
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+class MorrisSampler:
 
-from SALib.sample.morris import sample
-from SALib.analyze.morris import analyze
-from src import base_pars, N_RUNS
+    def __init__(self, problem:dict):
+        """
+        Initialize the MorrisSampler with the given problem definition.
+        
+        Parameters:
+        - problem: A dictionary containing parameter names and their bounds.
+        
+        Example:
+        problem = {
+            'beta': [0.01, 0.5],
+            'asymp_factor': [0.1, 1.0],
+            'rel_symp_prob': [0.1, 1.0],
+            'rel_death_prob': [0.1, 1.0],
+        }
+        """
+        self.problem = problem
+        self.params = list(problem.keys())
+        self.bounds = list(problem.values())
 
-RANDOM_SEED = 42
+    def _scale(self, trajectories:list):
+        """
+        Scale every trajectory point from the normalized range [0, 1] back to the original bounds.
 
-if __name__ == "__main__":
+        Parameters:
+        - trajectories: List of normalized trajectories to be scaled.
 
-    # Define model parameters and their bounds to sample 
-    params = {
-        'beta': [0.01, 0.5],
-        'asymp_factor': [0.1, 1.0],
-        'rel_symp_prob': [0.1, 1.0],
-        'rel_death_prob': [0.1, 1.0],
-    }
+        Returns:
+        - List of scaled trajectories in the original parameter bounds.
+        """
+        trajectories = np.asanyarray(trajectories)
+        scaled = np.zeros_like(trajectories, dtype=float)
+    
+        for j, (min_val, max_val) in enumerate(self.bounds):
+            scaled[:, :, j] = trajectories[:, :, j] * (max_val - min_val) + min_val
+            
+        return scaled
 
-    # defining problem for SALib
-    problem = {
-        'num_vars': len(params),
-        'names': list(params.keys()),
-        'bounds': list(params.values())
-    }
+    def _generate_trajectory(self, num_levels:int, rng:np.random.Generator=None):
+        """
+        Generate a single Morris trajectory.
 
-    # Generate trajectories using Morris method
-    trajectories = sample(problem, N=100, num_levels=4, optimal_trajectories=10, seed=RANDOM_SEED)
-    print(trajectories.shape)
+        Parameters:
+        - num_levels: Number of levels for each parameter.
+        - rng: Random number generator for reproducibility.
 
-    total_runs = trajectories.shape[0] * N_RUNS
+        Returns:
+        - A list representing a single trajectory.
+        """
 
-    # generate a distinct, fresh random seed for every run on each execution
-    seeds = np.random.SeedSequence().generate_state(total_runs)
+        step_size = num_levels / (2 * (num_levels - 1))  # from original paper
+        grid_step = 1.0 / (num_levels - 1)
 
-    cum_deaths_per_trajectory = []
+        possible_starting_values = np.arange(0, 1.0 - step_size + 1e-9, grid_step)
 
-    # run simulation for each trajectory number of N_RUNS times for statistical significance
-    for i, trajectory in enumerate(trajectories):
-        print(f"Running trajectory {i+1}/{trajectories.shape[0]} with parameters: {dict(zip(problem['names'], trajectory))}")
+        # Generate a random starting point in the normalized space
+        start_point = rng.choice(possible_starting_values, size=len(self.params), replace=True)
 
-        cum_deaths_per_run = []
+        # Randomly permute the order of parameters to perturb
+        rand_order = rng.permutation(len(self.params))
 
-        for j in range(N_RUNS):
-            seed = int(seeds[i * N_RUNS + j])
-            sim = cv.Sim(pars={**base_pars, **dict(zip(problem['names'], trajectory))}, rand_seed=seed)
-            sim.run()
+        directions = rng.choice([-1, 1], size=len(self.params))  # Randomly choose to increase or decrease
+        for i, direction in enumerate(directions):
+            if direction == -1:
+                start_point[i] = start_point[i] + step_size # Ensure we stay within bounds
 
-            cum_deaths = sim.results['cum_deaths'].values[-1]
-            cum_deaths_per_run.append(cum_deaths)
+        trajectory = [start_point]
+        
+        for i in rand_order:
+            new_point = start_point.copy()
+            new_point[i] = new_point[i] + directions[i] * step_size
+            trajectory.append(new_point)
+            start_point = new_point  # Update start point for next perturbation
 
-        cum_deaths_per_trajectory.append(cum_deaths_per_run)
+        return np.array(trajectory)
 
-    mean_cum_deaths_per_trajectory = np.mean(cum_deaths_per_trajectory, axis=1) 
+    def _calculate_distance(self, traj1 :np.ndarray, traj2:np.ndarray):
+        """
+        Calculate the Euclidean distance between two trajectories.
 
-    # morris analysis   
-    analysis_results = analyze(problem, trajectories, mean_cum_deaths_per_trajectory, seed=RANDOM_SEED, conf_level=0.95, print_to_console=True, num_levels=4)
+        Parameters:
+        - traj1: First trajectory.
+        - traj2: Second trajectory.
+
+        Returns:
+        - Euclidean distance between the two trajectories.
+        """
+        diff = traj1[:, np.newaxis, :] - traj2[np.newaxis, :, :] # (k+1, k+1, k)
+        distance = np.sum(np.sqrt(np.sum(diff**2, axis=-1)))
+        return distance
+
+    def _select_optimal_trajectories(self, trajectories:list, optimal_count:int):
+        """
+        Select a subset of optimal trajectories based on Pairwise Distances.
+
+        Parameters:
+        - trajectories: List of all generated trajectories.
+        - optimal_count: Number of optimal trajectories to select.
+
+        Returns:
+        - A list of selected optimal trajectories.
+        """
+
+        selected_trajectories = []
+
+        # Calculate pairwise distances between trajectories
+        dist_matrix = np.zeros((len(trajectories), len(trajectories)))
+
+        for i, traj in enumerate(trajectories):
+            for j, other_traj in enumerate(trajectories[i+1:]):
+                distance = self._calculate_distance(traj, other_traj)
+                dist_matrix[i, j + i + 1] = distance
+                dist_matrix[j + i + 1, i] = distance
+
+        # pick the best pair of trajectories with the maximum distance
+        selected_indices = []
+        best_pair = np.unravel_index(np.argmax(dist_matrix), dist_matrix.shape)
+        selected_indices.append(best_pair[0])
+        selected_indices.append(best_pair[1])
+
+        while len(selected_indices) < optimal_count:
+            best_candidate = -1
+            max_min_dist = -1.0
+        
+            for idx in range(len(trajectories)):
+                if idx in selected_indices:
+                    continue
+                
+                # Distance from this candidate to all currently selected trajectories
+                dist_to_selected = [dist_matrix[idx, s] for s in selected_indices]
+                min_dist = min(dist_to_selected)  # Max-Min distance criterion
+                
+                if min_dist > max_min_dist:
+                    max_min_dist = min_dist
+                    best_candidate = idx
+                
+            selected_indices.append(best_candidate)
+
+        return [trajectories[i] for i in selected_indices]
+
+
+    def sample(self, N:int = 100, num_levels:int = 4, optimal_trajectories:int = 10, seed:int = 42):
+        """
+        Generate Morris sampling trajectories. Advanced sampling followed by Campologno et al. 2007. See https://www.asc.ohio-state.edu/statistics/comp_exp/jour.club/CamCarSal_EngModellingSoftware-2007.pdf for more details.
+
+        Parameters:
+        - N: Number of trajectories to generate.
+        - num_levels: Number of levels for each parameter.
+        Determines the step size for each change of parameter. Eq: num_levels / 2 * (num_levels - 1). See Morris 1991 paper for more details.
+        - optimal_trajectories: Number of optimal trajectories to generate.
+        - seed: Random seed for reproducibility.
+        """
+        if seed is not None:
+            rng = np.random.default_rng(seed)
+        else:
+            rng = np.random.default_rng()
+
+        all_trajectories = []
+        for _ in range(N):
+            trajectory = self._generate_trajectory(num_levels, rng)
+            all_trajectories.append(trajectory)
+
+        if optimal_trajectories is not None and optimal_trajectories < N and optimal_trajectories > 0:
+            trajectories = self._select_optimal_trajectories(all_trajectories, optimal_trajectories)
+        else:
+            trajectories = all_trajectories
+
+        return np.array(self._scale(trajectories))
