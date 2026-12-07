@@ -169,3 +169,45 @@ class MorrisSampler:
             trajectories = all_trajectories
 
         return np.array(self._scale(trajectories))
+class MorrisAnalyzer:
+    
+    def __init__(self, trajectories:np.ndarray, results:np.ndarray):
+        """
+        Initialize the MorrisAnalyzer with the given trajectories and results.
+
+        Parameters:
+        - trajectories: A 3D numpy array of shape (num_trajectories, num_levels+1, num_params).
+        - results: A 2D numpy array of shape (num_trajectories, num_levels+1) containing the simulation results.
+        """
+        self.trajectories = trajectories
+        self.results = results
+
+
+    def analyze(self):
+        """
+        Analyze the Morris sampling results to compute sensitivity indices.
+
+        Returns:
+        - A dictionary containing the mean and standard deviation of the elementary effects for each parameter.
+        """
+        num_trajectories, num_levels_plus_one, num_params = self.trajectories.shape
+        elementary_effects = np.zeros((num_trajectories, num_params))
+
+        for i in range(num_trajectories):
+            for j in range(num_levels_plus_one - 1):  # num_levels_plus_one is k+1
+                for k in range(num_params):
+                    # Calculate the elementary effect for parameter j in trajectory i
+                    delta_y = self.results[i, j+1] - self.results[i, j]
+                    delta_x = self.trajectories[i, j+1, k] - self.trajectories[i, j, k]
+                    print(f"Trajectory {i}, Level {j}, Parameter {k}: delta_y = {delta_y}, delta_x = {delta_x}")
+                    if delta_x != 0:
+                        elementary_effects[i, k] = delta_y / delta_x
+                    else:
+                        elementary_effects[i, k] = 0.0  # Avoid division by zero
+        mean_effects = np.mean(elementary_effects, axis=0)
+        std_effects = np.std(elementary_effects, axis=0)
+
+        return {
+            'mean': mean_effects,
+            'std': std_effects
+        }

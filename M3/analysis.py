@@ -5,7 +5,7 @@ import covasim as cv
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-from morris import MorrisSampler
+from morris import MorrisSampler, MorrisAnalyzer
 # from morris import analyze
 from src import base_pars, N_RUNS
 
@@ -59,8 +59,10 @@ if __name__ == "__main__":
 
     mean_cum_deaths_per_run = np.mean(cum_deaths_per_trajectory, axis=1)
     print("mean deaths per run: ", mean_cum_deaths_per_run) 
-    mean_cum_deaths_per_trajectory = mean_cum_deaths_per_run.reshape(param_len, param_len+1)
+    mean_cum_deaths_per_trajectory = mean_cum_deaths_per_run.reshape(-1, param_len+1)
     print("Mean cumulative deaths per trajectory:", mean_cum_deaths_per_trajectory)
 
     # morris analysis   
-    analysis_results = analyze(problem, trajectories, mean_cum_deaths_per_trajectory, seed=RANDOM_SEED, conf_level=0.95, print_to_console=True, num_levels=4)
+    analyzer = MorrisAnalyzer(trajectories.reshape(-1,param_len+1, param_len), mean_cum_deaths_per_trajectory)
+    analysis_results = analyzer.analyze()
+    print(analysis_results)
