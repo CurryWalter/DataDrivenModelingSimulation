@@ -20,14 +20,18 @@ if __name__ == "__main__":
         'rel_severe_prob': [0.1, 2.0],
         'rel_death_prob': [0.1, 2.0],
     }
+    param_names = list(params.keys())
+    param_len = len(param_names)
 
     # Generate trajectories using Morris method
     sampler = MorrisSampler(params)
-    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=10)
-    print("Generated trajectories shape:", trajectories)
-    print(trajectories.shape)
+    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=4)
 
-    total_runs = trajectories.shape[0] * N_RUNS
+    X = trajectories.reshape(-1, param_len)  # Reshape to 2D array for analysis
+    print("Reshaped trajectories shape:", X.shape)
+    print("Generated trajectories shape:", X)
+
+    total_runs = X.shape[0] * N_RUNS
 
     # generate a distinct, fresh random seed for every run on each execution
     seeds = np.random.SeedSequence().generate_state(total_runs)
@@ -35,22 +39,28 @@ if __name__ == "__main__":
     cum_deaths_per_trajectory = []
 
     # run simulation for each trajectory number of N_RUNS times for statistical significance
-    for i, trajectory in enumerate(trajectories):
-        print(f"Running trajectory {i+1}/{trajectories.shape[0]} with parameters: {dict(zip(problem['names'], trajectory))}")
+    for i, row in enumerate(X):
+
+        sim_params = dict(zip(param_names, row))
+        print(f"Running params {i+1} of trajectory {int((i)/(param_len+1))+1}/{X.shape[1]} with parameters: {sim_params}")
 
         cum_deaths_per_run = []
 
         for j in range(N_RUNS):
             seed = int(seeds[i * N_RUNS + j])
-            sim = cv.Sim(pars={**base_pars, **dict(zip(problem['names'], trajectory))}, rand_seed=seed)
+            sim = cv.Sim(pars={**base_pars, **sim_params}, rand_seed=seed)
             sim.run()
 
             cum_deaths = sim.results['cum_deaths'].values[-1]
             cum_deaths_per_run.append(cum_deaths)
 
         cum_deaths_per_trajectory.append(cum_deaths_per_run)
+        print(f"Completed param {i+1}/{X.shape[0]} with cumulative deaths: {cum_deaths_per_run}")
 
-    mean_cum_deaths_per_trajectory = np.mean(cum_deaths_per_trajectory, axis=1) 
+    mean_cum_deaths_per_run = np.mean(cum_deaths_per_trajectory, axis=1)
+    print("mean deaths per run: ", mean_cum_deaths_per_run) 
+    mean_cum_deaths_per_trajectory = mean_cum_deaths_per_run.reshape(param_len, param_len+1)
+    print("Mean cumulative deaths per trajectory:", mean_cum_deaths_per_trajectory)
 
     # morris analysis   
     analysis_results = analyze(problem, trajectories, mean_cum_deaths_per_trajectory, seed=RANDOM_SEED, conf_level=0.95, print_to_console=True, num_levels=4)
