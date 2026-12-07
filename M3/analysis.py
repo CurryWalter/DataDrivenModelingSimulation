@@ -6,7 +6,7 @@ import covasim as cv
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from morris import MorrisSampler, MorrisAnalyzer
-# from morris import analyze
+from plot import PlotTrajectories
 from src import base_pars, N_RUNS
 
 RANDOM_SEED = 42
@@ -30,7 +30,7 @@ if __name__ == "__main__":
     X = trajectories.reshape(-1, param_len)  # Reshape to 2D array for analysis
     print("Reshaped trajectories shape:", X.shape)
     print("Generated trajectories shape:", X)
-
+    PlotTrajectories(param_names, trajectories.reshape(-1, param_len+1, param_len)).plot(cmap="viridis", dodge=0.25, save_path="trajectories_plot.png")
     total_runs = X.shape[0] * N_RUNS
 
     # generate a distinct, fresh random seed for every run on each execution
