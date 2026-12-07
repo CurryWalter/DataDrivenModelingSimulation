@@ -58,3 +58,39 @@ class PlotTrajectories:
             fig.savefig(save_path, dpi=150)
         plt.show()
         return fig
+
+class PlotMorrisResults:
+    def __init__(self, param_names, mu_star, sigma):
+        """
+        Parameters:
+        - param_names: list of parameter names (same order as mu_star and sigma).
+        - mu_star: array of shape (k,) containing the mean absolute elementary effects.
+        - sigma: array of shape (k,) containing the standard deviation of the elementary effects.
+        """
+        self.param_names = list(param_names)
+        self.mu_star = np.asarray(mu_star)
+        self.sigma = np.asarray(sigma)
+
+    def plot(self, save_path=None):
+        """
+        Scatter plot of Morris results: mu* on the x-axis, sigma on the y-axis.
+        Each point represents a parameter, labeled accordingly.
+
+        Parameters:
+        - save_path: if given, the figure is saved to this path.
+        """
+        fig, ax = plt.subplots(figsize=(8, 6))
+        ax.scatter(self.mu_star, self.sigma)
+
+        for i, name in enumerate(self.param_names):
+            ax.annotate(name, (self.mu_star[i], self.sigma[i]), textcoords="offset points", xytext=(5, 5), ha='center')
+
+        ax.set_xlabel("Mean Absolute Elementary Effect (mu*)")
+        ax.set_ylabel("Standard Deviation of Elementary Effects (sigma)")
+        ax.set_title("Morris Sensitivity Analysis Results")
+        ax.grid(True)
+
+        if save_path is not None:
+            fig.savefig(save_path, dpi=150)
+        plt.show()
+        return fig

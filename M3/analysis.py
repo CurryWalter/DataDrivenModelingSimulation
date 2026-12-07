@@ -6,7 +6,7 @@ import covasim as cv
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from morris import MorrisSampler, MorrisAnalyzer
-from plot import PlotTrajectories
+from plot import PlotTrajectories, PlotMorrisResults
 from src import base_pars, N_RUNS
 
 RANDOM_SEED = 42
@@ -66,3 +66,4 @@ if __name__ == "__main__":
     analyzer = MorrisAnalyzer(trajectories.reshape(-1,param_len+1, param_len), mean_cum_deaths_per_trajectory)
     analysis_results = analyzer.analyze()
     print(analysis_results)
+    PlotMorrisResults(param_names, analysis_results['mean'], analysis_results['std']).plot(save_path="morris_results_plot.png")
