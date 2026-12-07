@@ -80,15 +80,13 @@ class PlotMorrisResults:
         - save_path: if given, the figure is saved to this path.
         """
         fig, ax = plt.subplots(figsize=(8, 6))
-        ax.scatter(self.mu_star, self.sigma)
-
-        for i, name in enumerate(self.param_names):
-            ax.annotate(name, (self.mu_star[i], self.sigma[i]), textcoords="offset points", xytext=(5, 5), ha='center')
-
-        ax.set_xlabel("Mean Absolute Elementary Effect (mu*)")
-        ax.set_ylabel("Standard Deviation of Elementary Effects (sigma)")
+        ax.bar(self.param_names, self.mu_star, yerr=self.sigma, capsize=5, color='skyblue', alpha=0.7)
+        ax.set_xticks(range(len(self.param_names)))
+        ax.set_xticklabels(self.param_names, rotation=30, ha="right")
+        ax.set_ylabel("Mean Absolute Elementary Effect (mu*)")
+        ax.set_xlabel("Parameter")
         ax.set_title("Morris Sensitivity Analysis Results")
-        ax.grid(True)
+        ax.grid(False, axis='x')
 
         if save_path is not None:
             fig.savefig(save_path, dpi=150)
