@@ -204,7 +204,7 @@ class MorrisAnalyzer:
                         elementary_effects[i, k] = delta_y / delta_x
                     else:
                         elementary_effects[i, k] = 0.0  # Avoid division by zero
-        mean_effects = np.mean(elementary_effects, axis=0)
+        mean_effects = np.mean(np.abs(elementary_effects), axis=0)
         std_effects = np.std(elementary_effects, axis=0)
 
         return {

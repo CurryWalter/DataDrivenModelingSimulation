@@ -25,7 +25,7 @@ if __name__ == "__main__":
 
     # Generate trajectories using Morris method
     sampler = MorrisSampler(params)
-    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=4)
+    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=6)
 
     X = trajectories.reshape(-1, param_len)  # Reshape to 2D array for analysis
     print("Reshaped trajectories shape:", X.shape)
