@@ -2,7 +2,7 @@ import sys
 import os
 import numpy as np
 import covasim as cv
-
+import seaborn as sns
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from morris import MorrisSampler, MorrisAnalyzer
@@ -23,6 +23,7 @@ if __name__ == "__main__":
     param_names = list(params.keys())
     param_len = len(param_names)
 
+    level_colors = sns.color_palette("viridis", (param_len+1))   # list of RGB tuples, one per level
     # Generate trajectories using Morris method
     sampler = MorrisSampler(params)
     n_trajectories = 6
@@ -74,7 +75,7 @@ if __name__ == "__main__":
     for t in range(n_trajectories):
         group = msims_per_par[t*(param_len+1):(t+1)*(param_len+1)]
         merged = cv.MultiSim.merge(*group, base=True)   # base=True: keep each mean + its band
-        merged.plot(to_plot=['cum_deaths'], color_by_sim=True, do_save=f"trajectory_{t+1}_cum_deaths_plot.png", legend_args={'loc': 'upper left'})
+        merged.plot(to_plot=['cum_deaths'], color_by_sim=True, colors=level_colors, do_save=f"trajectory_{t+1}_cum_deaths_plot.png", legend_args={'loc': 'upper left'})
 
     # morris analysis   
     analyzer = MorrisAnalyzer(trajectories.reshape(-1,param_len+1, param_len), mean_cum_deaths_per_trajectory)
