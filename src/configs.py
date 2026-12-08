@@ -1,6 +1,6 @@
-N_RUNS = 30
-N_DAYS = 365
-POP_SIZE = 100000
+N_RUNS = 10 #20
+N_DAYS = 100 #365
+POP_SIZE = 10000 #100000
 
 base_pars = dict(
     pop_size=POP_SIZE,

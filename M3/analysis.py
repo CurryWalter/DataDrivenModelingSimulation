@@ -25,7 +25,8 @@ if __name__ == "__main__":
 
     # Generate trajectories using Morris method
     sampler = MorrisSampler(params)
-    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=6)
+    n_trajectories = 6
+    trajectories = sampler.sample(N=1000, num_levels=4, optimal_trajectories=n_trajectories)
 
     X = trajectories.reshape(-1, param_len)  # Reshape to 2D array for analysis
     print("Reshaped trajectories shape:", X.shape)
@@ -37,6 +38,7 @@ if __name__ == "__main__":
     seeds = np.random.SeedSequence().generate_state(total_runs)
 
     cum_deaths_per_par = []
+    msims_per_par = []
 
     # run simulation for each trajectory number of N_RUNS times for statistical significance
     for i, row in enumerate(X):
@@ -46,21 +48,33 @@ if __name__ == "__main__":
 
         cum_deaths_per_run = []
         
+        sims = []
         for j in range(N_RUNS):
             seed = int(seeds[i * N_RUNS + j])
-            sim = cv.Sim(pars={**base_pars, **sim_params}, rand_seed=seed)
-            sim.run()
+            sims.append(cv.Sim(pars={**base_pars, **sim_params}, rand_seed=seed,
+                            label=f"Traj {i // (param_len+1) + 1}, level {i % (param_len+1)}"))
 
-            cum_deaths = sim.results['cum_deaths'].values[-1]
-            cum_deaths_per_run.append(cum_deaths)
-
+        msim = cv.MultiSim(sims)
+        msim.run()                 # also runs the sims in parallel, which saves you a lot of time
+        cum_deaths_per_run = [s.results['cum_deaths'].values[-1] for s in msim.sims]
         cum_deaths_per_par.append(cum_deaths_per_run)
         print(f"Completed param {i+1}/{X.shape[0]} with cumulative deaths: {cum_deaths_per_run}")
+        msim.mean()  
+        msims_per_par.append(msim)              # or msim.median(quantiles=[0.1, 0.9])
+        msim.sims = None  # free up memory
 
     mean_cum_deaths_per_par = np.mean(cum_deaths_per_par, axis=1)
     print("mean deaths per parameter: ", mean_cum_deaths_per_par) 
     mean_cum_deaths_per_trajectory = mean_cum_deaths_per_par.reshape(-1, param_len+1)
     print("Mean cumulative deaths per trajectory:", mean_cum_deaths_per_trajectory)
+
+
+    #plot multisims per trajectory 
+
+    for t in range(n_trajectories):
+        group = msims_per_par[t*(param_len+1):(t+1)*(param_len+1)]
+        merged = cv.MultiSim.merge(*group, base=True)   # base=True: keep each mean + its band
+        merged.plot(to_plot=['cum_deaths'], color_by_sim=True, do_save=f"trajectory_{t+1}_cum_deaths_plot.png", legend_args={'loc': 'upper left'})
 
     # morris analysis   
     analyzer = MorrisAnalyzer(trajectories.reshape(-1,param_len+1, param_len), mean_cum_deaths_per_trajectory)
