@@ -199,9 +199,9 @@ class MorrisAnalyzer:
                     # Calculate the elementary effect for parameter j in trajectory i
                     delta_y = self.results[i, j+1] - self.results[i, j]
                     delta_x = self.trajectories[i, j+1, k] - self.trajectories[i, j, k]
-                    print(f"Trajectory {i}, Level {j}, Parameter {k}: delta_y = {delta_y}, delta_x = {delta_x}")
                     if delta_x != 0:
                         elementary_effects[i, k] = delta_y / delta_x
+                        print(f"Trajectory {i}, Level {j}, Parameter {k}: delta_y = {delta_y}, delta_x = {delta_x}")
                     else:
                         elementary_effects[i, k] = 0.0  # Avoid division by zero
         mean_effects = np.mean(np.abs(elementary_effects), axis=0)
