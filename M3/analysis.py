@@ -75,8 +75,15 @@ if __name__ == "__main__":
     for t in range(n_trajectories):
         group = msims_per_par[t*(param_len+1):(t+1)*(param_len+1)]
         merged = cv.MultiSim.merge(*group, base=True)   # base=True: keep each mean + its band
-        merged.plot(to_plot=['cum_deaths'], color_by_sim=True, colors=level_colors, do_save=f"trajectory_{t+1}_cum_deaths_plot.png", legend_args={'loc': 'upper left'})
-
+        #merged.plot(to_plot=['cum_deaths'], color_by_sim=True, colors=level_colors, do_save=f"trajectory_{t+1}_cum_deaths_plot.png", legend_args={'loc': 'upper left'})
+        fig = None
+        for level, sim in enumerate(merged.sims):
+            fig = sim.plot(fig=fig, to_plot=['cum_deaths'],
+                           colors={'cum_deaths': level_colors[level]},
+                           labels={'cum_deaths': f"Level {level}"},
+                           do_show=False)
+        fig.savefig(f"trajectory_{t+1}_cum_deaths_plot.png")
+    
     # morris analysis   
     analyzer = MorrisAnalyzer(trajectories.reshape(-1,param_len+1, param_len), mean_cum_deaths_per_trajectory)
     analysis_results = analyzer.analyze()
