@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 sns.set_theme(style="whitegrid")
 
-
+# plots for the covasim simulations are provided in analysis.py, as the plots are created with the inbuilt covasim plotting function
 class PlotTrajectories:
     def __init__(self, param_names, trajectories):
         """
